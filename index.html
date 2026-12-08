@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest Order Prototype</title>
+<style>
+:root{
+  --bg:#f3f4f6; --panel:#fff; --ink:#1f2933; --muted:#5f6b7a; --line:#e1e5ea; --line2:#cfd6de;
+  --brand:#2a5a87; --brand-dark:#14324f; --accent:#eaf1f8;
+  --ok:#1c6b44; --ok-bg:#e5f3eb; --warn:#7a5200; --warn-bg:#fff3d1; --bad:#a8231a; --bad-bg:#fdebe9;
+  --demo-ink:#3d2f00; --demo-line:#b88a00;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);overflow-x:hidden}
+a{color:var(--brand)}
+a:hover{text-decoration-thickness:2px}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.6}
+h1,h2,h3,h4{margin:0;line-height:1.25}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ---------- Demo controls (outside the product) ---------- */
+.demo-bar{background:repeating-linear-gradient(135deg,#fff1bf 0 14px,#fde9a6 14px 28px);border-bottom:2px dashed var(--demo-line);color:var(--demo-ink);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+.demo-tag{background:var(--demo-ink);color:#fff1bf;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:11px;padding:3px 8px;border-radius:3px;white-space:nowrap}
+.demo-title{font-weight:700}
+.demo-bar label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.demo-bar select,.demo-bar button{font:inherit;border:1px solid var(--demo-line);background:#fffbea;color:var(--demo-ink);border-radius:6px;padding:4px 10px;max-width:100%}
+.demo-bar button:hover{background:#fff}
+.demo-bar .chk input{width:16px;height:16px;margin:0}
+.demo-spacer{flex:1}
+
+/* ---------- Product shell ---------- */
+.shell{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:calc(100vh - 44px)}
+.side{background:var(--brand-dark);color:#d6e2ee;padding:18px 12px;display:flex;flex-direction:column;gap:20px}
+.brand{font-weight:700;color:#fff;font-size:15px;padding:0 8px}
+.brand small{display:block;font-weight:500;color:#9fb6cc;font-size:12px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{color:#d6e2ee;text-decoration:none;padding:8px 10px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nav a:hover{background:rgba(255,255,255,.08)}
+.nav a.active{background:#fff;color:var(--brand-dark);font-weight:600}
+.nav-primary a{font-size:15px}
+.nav-secondary{border-top:1px solid rgba(255,255,255,.15);padding-top:12px}
+.nav-secondary a{font-size:13px;padding:6px 10px;color:#b4c7d9}
+.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8aa3bb;padding:0 10px 4px}
+.count{background:rgba(255,255,255,.18);border-radius:999px;font-size:12px;padding:0 8px;font-weight:600}
+.nav a.active .count{background:var(--accent)}
+.side-user{margin-top:auto;font-size:12px;color:#9fb6cc;padding:0 8px}
+.side-user strong{color:#fff;display:block;font-size:13px}
+.main{padding:24px 28px 60px;min-width:0;max-width:1180px}
+
+/* ---------- Common ---------- */
+.crumbs{font-size:13px;color:var(--muted);margin-bottom:8px}
+.page-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:16px}
+.page-head h1{font-size:22px}
+.sub{color:var(--muted);margin:4px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.panel>h2{font-size:15px;margin-bottom:10px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent;white-space:nowrap;line-height:1.6}
+.st-Open{background:#eef0f3;color:#444f5c;border-color:#d5dae1}
+.st-Finalized{background:var(--accent);color:#1d4a73;border-color:#c4d6e8}
+.st-Send-failed{background:var(--bad-bg);color:var(--bad);border-color:#f2c2bd}
+.st-Closed{background:#e4e7eb;color:#2f3a46;border-color:#c9cfd6}
+.ts-Open{background:#fff;color:#1d4a73;border-color:#9fbbd6}
+.ts-Done{background:var(--ok-bg);color:var(--ok);border-color:#b9dcc8}
+.ts-Cancelled{background:#eef0f3;color:#5f6b7a;border-color:#d5dae1}
+.ms-Sent{background:var(--ok-bg);color:var(--ok);border-color:#b9dcc8}
+.ms-Failed{background:var(--bad-bg);color:var(--bad);border-color:#f2c2bd}
+.btn{border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:7px;padding:7px 14px;font-weight:600}
+.btn:hover:not(:disabled){border-color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover:not(:disabled){background:#22496e}
+.btn.danger{color:var(--bad)}
+.linkbtn{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:4px 12px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.empty{color:var(--muted);padding:14px 4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 20px;margin:0}
+.meta div{min-width:0}
+.meta dt{font-size:12px;color:var(--muted)}
+.meta dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.notice{border-radius:8px;padding:10px 12px;margin:0 0 12px;border:1px solid}
+.notice.ok{background:var(--ok-bg);border-color:#b9dcc8;color:#174d33}
+.notice.warn{background:var(--warn-bg);border-color:#f0d58a;color:#5c3e00}
+.notice.err{background:var(--bad-bg);border-color:#f2c2bd;color:#7d1a13}
+.banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.banner ul{margin:4px 0 0;padding-left:18px}
+
+/* ---------- Order request page ---------- */
+.order-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.order-card.focus{box-shadow:0 0 0 3px #9fbbd6}
+.order-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:12px 18px;border-bottom:1px solid var(--line);background:#fafbfc}
+.order-head h3{font-size:15px}
+.order-head .right{margin-left:auto}
+.order-body{padding:14px 18px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+.order-body h4{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.tests{margin:0;padding-left:22px}
+.tests li{margin-bottom:3px}
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:#f1f3f5;border-radius:4px;padding:0 5px;margin-right:6px}
+.tag{font-size:11.5px;background:#f1f3f5;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin-right:6px;white-space:nowrap}
+.dx-text{white-space:pre-wrap;margin:0 0 6px}
+.readonly-note{font-size:12px;color:var(--muted);margin-top:8px}
+.quest-area{border-top:1px solid var(--line);padding:14px 18px;background:#fbfcfe}
+.quest-area>h4{font-size:13px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.placed{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 20px;margin:0 0 10px}
+.placed dt{font-size:12px;color:var(--muted)}
+.placed dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.placed dd.mono{font-size:15px;letter-spacing:.04em}
+.form{border:1px solid var(--line2);background:#fff;border-radius:8px;padding:14px;max-width:560px}
+.confirm{background:#f6f8fa;border-radius:6px;padding:10px 12px;margin-bottom:14px}
+.confirm .meta{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.field label{display:block;font-weight:600;margin-bottom:4px}
+.field-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.field input,.pform input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line2);border-radius:6px;width:220px;max-width:100%}
+.field input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 2px #f7d2ce}
+.field-error{color:var(--bad);font-size:13px;font-weight:600;padding-top:8px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+
+/* ---------- Quest entry view ---------- */
+.qe-section{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
+.qe-section>h2{font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline}
+.qe-section>h2 .n{font-size:12px;color:var(--muted);font-weight:600}
+.qe-rows{margin:0;padding:4px 16px}
+.qe-row{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:6px 14px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.qe-row:last-child{border-bottom:0}
+.qe-row dt{color:var(--muted);font-size:13px}
+.qe-row dd{margin:0;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+.qe-row dd.nof{font-weight:400;color:var(--muted);font-style:italic}
+.copy{border:1px solid var(--line2);background:#fff;border-radius:6px;padding:3px 10px;font-size:12.5px;min-width:64px}
+.copy:hover{border-color:var(--brand)}
+.copy.done{background:var(--ok-bg);border-color:#b9dcc8;color:var(--ok)}
+.cov{border:1px solid var(--line);border-radius:8px;margin:12px 16px;padding:0 0 0}
+.cov.hl{border-color:#e0b400;box-shadow:0 0 0 3px #fbe7a1;background:#fffdf3}
+.cov-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cov .qe-rows{padding:0 12px}
+.qe-test{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.qe-test:last-child{border-bottom:0}
+.qe-test .num{font-weight:700;color:var(--muted);padding-top:6px}
+.qe-test .qe-row{grid-template-columns:120px minmax(0,1fr) auto;border:0;padding:3px 0}
+.empty-box{padding:14px 16px;color:var(--muted);font-weight:600}
+
+/* ---------- Modals (demo) ---------- */
+.overlay{position:fixed;inset:0;background:rgba(20,30,40,.5);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;z-index:50;overflow-y:auto}
+.modal{background:#fffdf4;border:2px dashed var(--demo-line);border-radius:12px;width:min(820px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25);color:var(--ink)}
+.modal-head{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid #eadfb8;background:repeating-linear-gradient(135deg,#fff1bf 0 14px,#fde9a6 14px 28px);border-radius:10px 10px 0 0}
+.modal-head h2{font-size:17px;color:var(--demo-ink)}
+.modal-head .x{margin-left:auto;border:1px solid var(--demo-line);background:#fffbea;border-radius:6px;padding:2px 10px;font-size:18px;line-height:1.2;color:var(--demo-ink)}
+.modal-body{padding:16px 20px 20px}
+.modal-body p{margin:0 0 10px}
+.guide-list{margin:0;padding-left:22px}
+.guide-list>li{margin-bottom:14px}
+.guide-list h3{font-size:14.5px;margin-bottom:3px}
+.guide-list ol,.guide-list ul{margin:4px 0 6px;padding-left:20px}
+.go{border:1px solid var(--demo-line);background:#fff;border-radius:6px;padding:2px 9px;font-size:12.5px;color:var(--demo-ink);margin:2px 6px 2px 0}
+.go:hover{background:#fff1bf}
+.callout{background:#fff;border:1px solid #eadfb8;border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.console-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.console-grid label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
+.console-grid select,.console-grid input{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line2);border-radius:6px;width:100%;background:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+pre.resp{background:#1e2630;color:#e6edf3;border-radius:8px;padding:12px;font-size:12.5px;overflow-x:auto;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.log-item{margin-top:10px}
+.log-item .k{font-size:12px;color:var(--muted)}
+
+@media (max-width:760px){
+  .shell{grid-template-columns:1fr;min-height:0}
+  .side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 16px}
+  .brand{width:100%;padding:0}
+  .brand small{display:inline;margin-left:6px}
+  .nav{flex-direction:row;flex-wrap:wrap}
+  .nav-primary a{font-size:14px;padding:6px 10px}
+  .nav-secondary{border-top:0;padding-top:0;border-left:1px solid rgba(255,255,255,.2);padding-left:8px}
+  .nav-label{display:none}
+  .side-user{width:100%;margin-top:0;padding:0}
+  .side-user strong{display:inline;margin-right:4px}
+  .main{padding:16px 16px 48px}
+  .order-body{grid-template-columns:1fr}
+  .qe-row{grid-template-columns:minmax(0,1fr) auto}
+  .qe-row dt{grid-column:1 / -1}
+  .qe-test .qe-row{grid-template-columns:minmax(0,1fr) auto}
+  .console-grid{grid-template-columns:1fr}
+  .modal-body{padding:14px}
+  .quest-area,.order-body,.order-head{padding-left:14px;padding-right:14px}
+}
+</style>
+</head>
+<body>
+<div id="demo"></div>
+<div id="app"></div>
+<div id="modal-root"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Quest order placement and patient notification: clickable prototype.
+   Mock data only. No backend, sign-in, database, or real message sending.
+   ===================================================================== */
+
+const STORE_KEY = 'qo-prototype-data-v1';
+const DEMO_KEY  = 'qo-prototype-demo-v1';
+const GUIDE_KEY = 'qo-prototype-guide-seen-v1';
+
+/* ---------- People ---------- */
+const USERS = {
+  u_laura: { id: 'u_laura', name: 'Laura Bennett', role: 'ops', title: 'Ops coordinator' },
+  u_kevin: { id: 'u_kevin', name: 'Kevin Brooks',  role: 'ops', title: 'Ops coordinator' },
+  u_clark: { id: 'u_clark', name: 'Dr. Susan Clark', role: 'provider', title: 'Provider', providerId: 'prov_clark' },
+};
+const PROVIDERS = {
+  prov_clark: { id: 'prov_clark', name: 'Dr. Susan Clark', npi: '1487652093' },
+  prov_hayes: { id: 'prov_hayes', name: 'Dr. Robert Hayes', npi: null },
+};
+
+/* ---------- Message templates ---------- */
+const TEMPLATES = {
+  quest_ready: { name: 'Quest order ready',
+    text: 'Your lab order has been sent to Quest Diagnostics. Visit any Quest location to be tested. An appointment may be required. Please bring a photo ID and your insurance card to your visit.' },
+  general_req: { name: 'Lab requisition',
+    text: 'Your lab requisition from Legion Health is ready. Open the attached requisition and bring it to your lab visit.' },
+  qb_check: { name: 'QB check',
+    text: 'Your QB check from Legion Health is ready. Use the link to complete it.' },
+};
+
+/* ---------- Time helpers ---------- */
+function at(daysAgo, hh, mm) {
+  const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(hh, mm || 0, 0, 0); return d.toISOString();
+}
+const nowIso = () => new Date().toISOString();
+const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const fmtDT = iso => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+
+/* ---------- Mock data ---------- */
+function seed() {
+  const patients = {};
+  const P = (id, name, dob, phone, email, address, coverage) => { patients[id] = { id, name, dob, phone, email, address, coverage }; };
+  P('P-20481', 'Emily Carter', '04/12/1991', '(555) 201-4478', 'emily.carter@example.com', '1420 Maple Ave, Apt 3B, Columbus, OH 43215',
+    [{ payer: 'Aetna', memberId: 'W123456789', group: '0771200', relationship: 'Self' }]);
+  P('P-20517', 'Daniel Harris', '09/30/1986', null, null, '88 Lakeview Dr, Austin, TX 78704',
+    [{ payer: 'Blue Cross Blue Shield of Texas', memberId: 'ZGP884120533', group: '0049210', relationship: 'Self' }]);
+  P('P-20533', 'Megan Price', '01/22/1995', '(555) 310-9921', 'megan.price@example.com', '402 Oak St, Denver, CO 80203',
+    [{ payer: 'UnitedHealthcare', memberId: '912004371', group: '705214', relationship: 'Self' },
+     { payer: 'Cigna', memberId: 'U4481023701', group: '3340021', relationship: 'Spouse' }]);
+  P('P-20562', 'Brian Foster', '11/05/1979', null, 'brian.foster@example.com', '19 Elm Ct, Raleigh, NC 27601',
+    [{ payer: 'Humana', memberId: 'H55810294', group: '4410087', relationship: 'Self' }]);
+  P('P-20588', 'Jessica Reed', '07/18/1990', '(555) 448-1302', 'jessica.reed@example.com', '7 Harbor View Rd, Portland, ME 04101', []);
+  P('P-20604', 'Thomas Wright', '02/03/1983', '(555) 662-0187', 'thomas.wright@example.com', '2250 Pine St, Seattle, WA 98101',
+    [{ payer: 'Kaiser Permanente', memberId: 'K00418822', group: '220145', relationship: 'Self' }]);
+  P('P-20619', 'Nicole Adams', '06/27/1998', '(555) 773-5540', 'nicole.adams@example.com', '615 Birch Ln, Madison, WI 53703',
+    [{ payer: 'Anthem Blue Cross', memberId: 'ANB772019', group: '118803', relationship: 'Child' }]);
+  P('P-20633', 'Steven Hall', '10/14/1975', '(555) 290-6613', 'steven.hall@example.com', '31 Cedar Rd, Phoenix, AZ 85004',
+    [{ payer: 'Aetna', memberId: 'W987001244', group: '0880310', relationship: 'Self' }]);
+  P('P-20650', 'Ashley Young', '12/09/1993', '(555) 515-2276', null, null,
+    [{ payer: 'Cigna', memberId: 'U2290418802', group: null, relationship: 'Self' }]);
+  P('P-20672', 'Christopher Lewis', '03/16/1988', '(555) 834-7719', null, '940 Walnut St, Philadelphia, PA 19107',
+    [{ payer: 'Independence Blue Cross', memberId: 'QIB301774', group: '552090', relationship: 'Self' }]);
+  P('P-20690', 'Sarah Mitchell', '08/01/1997', '(555) 120-3348', 'sarah.mitchell@example.com', '12 Willow Way, Boise, ID 83702',
+    [{ payer: 'Regence BlueShield', memberId: 'RBS4410023', group: '900112', relationship: 'Self' }]);
+  P('P-20705', 'Ryan Collins', '05/23/1981', '(555) 407-6625', 'ryan.collins@example.com', '508 Spruce Ave, Nashville, TN 37203',
+    [{ payer: 'BlueCross BlueShield of Tennessee', memberId: 'BCT6629014', group: '771034', relationship: 'Self' }]);
+
+  const quest = (id, tests, dxText, icd, requisition) => ({ id, kind: 'lab', lab: 'Quest', tests, dxText, icd, requisition: requisition || null });
+  const labcorp = (id, tests, dxText, icd) => ({ id, kind: 'lab', lab: 'LabCorp', tests, dxText, icd });
+  const T = (code, name) => ({ code, name });
+  const OTHER = text => ({ other: true, name: text });
+
+  const orderRequests = [
+    { id: 'OR-1031', patientId: 'P-20481', providerId: 'prov_clark', state: 'Finalized', createdAt: at(2, 10, 5), signedAt: at(2, 10, 20), closedAt: null,
+      orders: [quest('OR-1031-A', [T('7060', 'Lithium'), T('10231', 'Comprehensive metabolic panel'), T('899', 'TSH')],
+        'Bipolar I disorder, current episode depressed, moderate. Monitoring lithium therapy.', 'F31.32, Z79.899')] },
+    { id: 'OR-1032', patientId: 'P-20517', providerId: 'prov_clark', state: 'Finalized', createdAt: at(1, 13, 40), signedAt: at(1, 14, 2), closedAt: null,
+      orders: [quest('OR-1032-A', [T('6399', 'CBC with differential'), T('10231', 'Comprehensive metabolic panel')],
+        'Major depressive disorder, recurrent, moderate', 'F33.1')] },
+    { id: 'OR-1033', patientId: 'P-20533', providerId: 'prov_clark', state: 'Send failed', createdAt: at(1, 11, 20), signedAt: at(1, 11, 40), closedAt: null,
+      orders: [quest('OR-1033-A', [T('7600', 'Lipid panel'), T('496', 'Hemoglobin A1c')],
+        'ADHD, combined type. Baseline labs before stimulant change.', 'F90.2'),
+        { id: 'OR-1033-B', kind: 'qb' }] },
+    { id: 'OR-1034', patientId: 'P-20562', providerId: 'prov_clark', state: 'Finalized', createdAt: at(3, 9, 0), signedAt: at(3, 9, 15), closedAt: null,
+      orders: [labcorp('OR-1034-A', [T('005009', 'CBC with differential'), T('007740', 'Valproic acid')],
+        'Bipolar disorder, unspecified. Valproate monitoring.', 'F31.9 Z79.899')] },
+    { id: 'OR-1035', patientId: 'P-20588', providerId: 'prov_hayes', state: 'Finalized', createdAt: at(4, 15, 30), signedAt: at(4, 16, 0), closedAt: null,
+      orders: [quest('OR-1035-A', [T('899', 'TSH'), T('17306', 'Vitamin D, 25-hydroxy'), OTHER('Ferritin with iron panel, fasting if possible')],
+        'Generalized anxiety disorder;  fatigue, rule out thyroid cause', 'F41.1;R53.83',
+        { number: '0482913', placedBy: 'u_kevin', placedAt: at(3, 10, 12) })] },
+    { id: 'OR-1036', patientId: 'P-20604', providerId: 'prov_clark', state: 'Closed', createdAt: at(20, 9, 10), signedAt: at(20, 9, 30), closedAt: at(9, 15, 0),
+      orders: [quest('OR-1036-A', [T('6399', 'CBC with differential'), T('10231', 'Comprehensive metabolic panel')],
+        'Schizoaffective disorder, bipolar type', 'F25.0',
+        { number: '0039917', placedBy: 'u_laura', placedAt: at(19, 11, 5) })] },
+    { id: 'OR-1037', patientId: 'P-20619', providerId: 'prov_clark', state: 'Closed', createdAt: at(15, 12, 40), signedAt: at(15, 13, 0), closedAt: at(14, 9, 0),
+      orders: [quest('OR-1037-A', [T('899', 'TSH')], 'Persistent depressive disorder', 'F34.1')] },
+    { id: 'OR-1038', patientId: 'P-20633', providerId: 'prov_clark', state: 'Finalized', createdAt: at(2, 15, 0), signedAt: at(2, 15, 30), closedAt: null,
+      orders: [{ id: 'OR-1038-A', kind: 'ekg' }, { id: 'OR-1038-B', kind: 'qb' }] },
+    { id: 'OR-1039', patientId: 'P-20650', providerId: 'prov_clark', state: 'Finalized', createdAt: at(1, 9, 30), signedAt: at(1, 9, 45), closedAt: null,
+      orders: [quest('OR-1039-A', [T('6399', 'CBC with differential'), OTHER('Clozapine and norclozapine level')],
+        'Schizophrenia, unspecified. Clozapine monitoring.', 'F20.9 Z79.899')] },
+    { id: 'OR-1040', patientId: 'P-20672', providerId: 'prov_clark', state: 'Send failed', createdAt: at(2, 10, 40), signedAt: at(2, 11, 0), closedAt: null,
+      orders: [quest('OR-1040-A', [T('10231', 'Comprehensive metabolic panel'), T('7600', 'Lipid panel')],
+        'Bipolar II disorder', 'F31.81',
+        { number: '0275530', placedBy: 'u_laura', placedAt: at(2, 13, 20) })] },
+    { id: 'OR-1041', patientId: 'P-20690', providerId: 'prov_clark', state: 'Open', createdAt: at(1, 16, 10), signedAt: null, closedAt: null,
+      orders: [quest('OR-1041-A', [T('899', 'TSH'), T('6399', 'CBC with differential')],
+        'Major depressive disorder, single episode, mild', 'F32.0')] },
+    { id: 'OR-1042', patientId: 'P-20705', providerId: 'prov_clark', state: 'Open', createdAt: at(1, 16, 30), signedAt: null, closedAt: null,
+      orders: [labcorp('OR-1042-A', [T('007708', 'Lithium')], 'Bipolar I disorder, unspecified', 'F31.9')] },
+  ];
+
+  const tasks = [
+    { id: 'T-401', orId: 'OR-1031', orderId: 'OR-1031-A', kind: 'quest',   status: 'Open', createdAt: at(2, 10, 20) },
+    { id: 'T-402', orId: 'OR-1032', orderId: 'OR-1032-A', kind: 'quest',   status: 'Open', createdAt: at(1, 14, 2) },
+    { id: 'T-403', orId: 'OR-1033', orderId: 'OR-1033-A', kind: 'quest',   status: 'Open', createdAt: at(1, 11, 40) },
+    { id: 'T-404', orId: 'OR-1034', orderId: 'OR-1034-A', kind: 'labcorp', status: 'Open', createdAt: at(3, 9, 15) },
+    { id: 'T-405', orId: 'OR-1035', orderId: 'OR-1035-A', kind: 'quest',   status: 'Open', createdAt: at(4, 16, 0) },
+    { id: 'T-406', orId: 'OR-1036', orderId: 'OR-1036-A', kind: 'quest',   status: 'Done', createdAt: at(20, 9, 30), closedAt: at(9, 15, 0), closedBy: 'u_laura' },
+    { id: 'T-407', orId: 'OR-1037', orderId: 'OR-1037-A', kind: 'quest',   status: 'Cancelled', createdAt: at(15, 13, 0), closedAt: at(14, 9, 0), closedBy: 'u_kevin' },
+    { id: 'T-408', orId: 'OR-1038', orderId: 'OR-1038-A', kind: 'ekg',     status: 'Open', createdAt: at(2, 15, 30) },
+    { id: 'T-409', orId: 'OR-1039', orderId: 'OR-1039-A', kind: 'quest',   status: 'Open', createdAt: at(1, 9, 45) },
+    { id: 'T-410', orId: 'OR-1040', orderId: 'OR-1040-A', kind: 'quest',   status: 'Open', createdAt: at(2, 11, 0) },
+  ];
+
+  const sends = [
+    { id: 'M-501', orId: 'OR-1033', orderId: 'OR-1033-B', patientId: 'P-20533', template: 'qb_check', trigger: 'Signing', status: 'Failed', channel: 'SMS and email', reason: 'The send returned an error.', at: at(1, 11, 41), by: null },
+    { id: 'M-502', orId: 'OR-1034', orderId: 'OR-1034-A', patientId: 'P-20562', template: 'general_req', trigger: 'Signing', status: 'Sent', channel: 'Email', reason: null, at: at(3, 9, 16), by: null },
+    { id: 'M-503', orId: 'OR-1035', orderId: 'OR-1035-A', patientId: 'P-20588', template: 'quest_ready', trigger: 'Placed in Quest', status: 'Sent', channel: 'SMS and email', reason: null, at: at(3, 10, 12), by: 'u_kevin' },
+    { id: 'M-504', orId: 'OR-1036', orderId: 'OR-1036-A', patientId: 'P-20604', template: 'quest_ready', trigger: 'Placed in Quest', status: 'Sent', channel: 'SMS and email', reason: null, at: at(19, 11, 5), by: 'u_laura' },
+    { id: 'M-505', orId: 'OR-1038', orderId: 'OR-1038-B', patientId: 'P-20633', template: 'qb_check', trigger: 'Signing', status: 'Sent', channel: 'SMS and email', reason: null, at: at(2, 15, 31), by: null },
+    { id: 'M-506', orId: 'OR-1040', orderId: 'OR-1040-A', patientId: 'P-20672', template: 'quest_ready', trigger: 'Placed in Quest', status: 'Failed', channel: 'SMS', reason: 'The carrier rejected the message.', at: at(2, 13, 20), by: 'u_laura' },
+  ];
+
+  return { v: 1, patients, orderRequests, tasks, sends, seq: { task: 411, send: 507 } };
+}
+
+/* ---------- State ---------- */
+let S, D;
+const ui = {
+  orFilter: 'All', taskFilter: 'Open',
+  drafts: {}, notices: {}, pageNotice: null, highlight: {},
+  patientEdit: null, focus: null, scrollTo: null, modal: null,
+  console: { caller: 'u_laura', endpoint: 'save', orderId: 'OR-1039-A', input: '1234', log: [] },
+};
+function load() {
+  let s = null, d = null;
+  try { s = JSON.parse(localStorage.getItem(STORE_KEY)); d = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) {}
+  S = (s && s.v === 1 && s.orderRequests) ? s : seed();
+  D = Object.assign({ userId: 'u_laura', failSends: false }, d || {});
+  if (!USERS[D.userId]) D.userId = 'u_laura';
+}
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); localStorage.setItem(DEMO_KEY, JSON.stringify(D)); } catch (e) {}
+}
+const me = () => USERS[D.userId];
+const isOps = () => me().role === 'ops';
+
+/* ---------- Lookups ---------- */
+const getOR = id => S.orderRequests.find(r => r.id === id);
+const getTask = id => S.tasks.find(t => t.id === id);
+const getSend = id => S.sends.find(m => m.id === id);
+function findOrder(orderId) {
+  for (const r of S.orderRequests) { const o = r.orders.find(x => x.id === orderId); if (o) return { r, o }; }
+  return null;
+}
+const isQuest = o => o && o.kind === 'lab' && o.lab === 'Quest';
+const isActive = r => r.state === 'Finalized' || r.state === 'Send failed';
+function sendsFor(orderId) { return S.sends.filter(m => m.orderId === orderId); }
+function latestSend(orderId) { const l = sendsFor(orderId); return l.length ? l[l.length - 1] : null; }
+function orderName(o) {
+  if (o.kind === 'lab') return o.lab === 'Quest' ? 'Lab order · Quest Diagnostics' : 'Lab order · LabCorp';
+  if (o.kind === 'qb') return 'QB check';
+  if (o.kind === 'ekg') return 'EKG';
+  return 'Order';
+}
+function orderShort(o) {
+  if (o.kind === 'lab') return o.lab === 'Quest' ? 'Quest lab order' : 'LabCorp lab order';
+  return orderName(o);
+}
+function templateFor(o) {
+  if (isQuest(o)) return 'quest_ready';
+  if (o.kind === 'qb') return 'qb_check';
+  return 'general_req';
+}
+function channelFor(p) {
+  if (p.phone && p.email) return 'SMS and email';
+  if (p.phone) return 'SMS';
+  if (p.email) return 'Email';
+  return null;
+}
+
+/* ---------- Mock platform behavior ---------- */
+// Existing patient send (A4). The Quest message uses it with a new template.
+function platformSend(r, o, template, trigger, byId) {
+  const p = S.patients[r.patientId];
+  const ch = channelFor(p);
+  let status = 'Sent', reason = null;
+  if (!ch) { status = 'Failed'; reason = 'No phone or email on file.'; }
+  else if (D.failSends) { status = 'Failed'; reason = 'The send returned an error.'; }
+  const m = { id: 'M-' + (S.seq.send++), orId: r.id, orderId: o.id, patientId: p.id, template, trigger, status,
+    channel: ch || 'None', reason, at: nowIso(), by: byId || null };
+  S.sends.push(m);
+  if (status === 'Failed') r.state = 'Send failed';
+  return m;
+}
+// Existing re-send (A5, A6): retry each failed send by its own type.
+function resend(userId, orId) {
+  const r = getOR(orId);
+  if (!r || r.state !== 'Send failed') return null;
+  const failed = r.orders.filter(o => { const l = latestSend(o.id); return l && l.status === 'Failed'; });
+  const results = failed.map(o => platformSend(r, o, templateFor(o), 'Re-send', userId));
+  const stillFailed = r.orders.some(o => { const l = latestSend(o.id); return l && l.status === 'Failed'; });
+  if (!stillFailed) r.state = 'Finalized';
+  return results;
+}
+// Existing signing (F1): Open -> Finalized, one Ops task per lab order, platform sends for orders it sends itself.
+function signOrderRequest(userId, orId) {
+  const r = getOR(orId); const u = USERS[userId];
+  if (!r || r.state !== 'Open' || u.role !== 'provider' || u.providerId !== r.providerId) return false;
+  r.state = 'Finalized'; r.signedAt = nowIso();
+  for (const o of r.orders) {
+    if (o.kind === 'lab') S.tasks.push({ id: 'T-' + (S.seq.task++), orId: r.id, orderId: o.id, kind: o.lab === 'Quest' ? 'quest' : 'labcorp', status: 'Open', createdAt: nowIso() });
+    if (o.kind === 'ekg') S.tasks.push({ id: 'T-' + (S.seq.task++), orId: r.id, orderId: o.id, kind: 'ekg', status: 'Open', createdAt: nowIso() });
+  }
+  for (const o of r.orders) {
+    if (o.kind === 'qb') platformSend(r, o, 'qb_check', 'Signing', null);
+    else if (o.kind === 'lab' && o.lab !== 'Quest') platformSend(r, o, 'general_req', 'Signing', null);
+    // Quest orders get no requisition at signing: the "Quest order ready" message replaces it (QO-3).
+  }
+  return true;
+}
+// QO-4 label rule.
+function taskLabel(t) {
+  if (t.kind === 'quest') {
+    const sent = S.sends.some(m => m.orderId === t.orderId && m.template === 'quest_ready' && m.status === 'Sent');
+    return sent ? 'Collect outside lab results' : 'Create Quest order and notify patient';
+  }
+  if (t.kind === 'labcorp') return 'Collect outside lab results';
+  if (t.kind === 'ekg') return 'Collect EKG results';
+  return 'Task';
+}
+function closeTask(userId, taskId, status) {
+  const t = getTask(taskId);
+  if (!t || t.status !== 'Open' || USERS[userId].role !== 'ops') return;
+  t.status = status; t.closedAt = nowIso(); t.closedBy = userId;
+}
+
+/* ---------- QO-1 mock endpoints ---------- */
+function normalizeReq(raw) {
+  const t = (raw == null ? '' : String(raw)).trim();
+  if (!t) return { error: 'Enter the requisition number.' };
+  if (/\s/.test(t)) return { error: 'Remove the spaces inside the number.' };
+  if (!/^[0-9]+$/.test(t)) return { error: 'Use digits only (0 to 9).' };
+  if (t.length > 7) return { error: 'Use 7 digits or fewer.' };
+  return { value: t.padStart(7, '0') };
+}
+const ok = (status, body) => ({ ok: true, status, body });
+const fail = (status, code, message) => ({ ok: false, status, body: { error: { code, message } } });
+function reqJSON(o) {
+  const q = o.requisition;
+  return { orderId: o.id, number: q.number, placedBy: { id: q.placedBy, name: USERS[q.placedBy].name }, placedAt: q.placedAt };
+}
+function guard(userId, orderId, fn) {
+  const u = USERS[userId];
+  if (!u) return fail(401, 'unauthenticated', 'Unknown caller.');
+  if (u.role !== 'ops') return fail(403, 'forbidden', 'Permission denied. Only Ops users can save or edit a Quest requisition number.');
+  const f = findOrder(orderId);
+  if (!f) return fail(404, 'not_found', 'Order not found.');
+  if (!isQuest(f.o)) return fail(422, 'not_quest_order', 'Only Quest lab orders take a Quest requisition number.');
+  if (!isActive(f.r)) return fail(409, 'invalid_state', 'The order request is ' + f.r.state + '. A requisition number can be saved or edited only while it is Finalized or Send failed.');
+  return fn(f.r, f.o, u);
+}
+const api = {
+  // POST /api/quest-orders/{orderId}/requisition
+  save(userId, orderId, input) {
+    return guard(userId, orderId, (r, o, u) => {
+      if (o.requisition) return fail(409, 'already_placed', 'Already placed by ' + USERS[o.requisition.placedBy].name + ' on ' + fmtDate(o.requisition.placedAt) + '.');
+      const n = normalizeReq(input);
+      if (n.error) return fail(422, 'invalid_input', n.error);
+      o.requisition = { number: n.value, placedBy: u.id, placedAt: nowIso() };
+      // QO-3: the first save triggers the "Quest order ready" message through the existing send.
+      const m = platformSend(r, o, 'quest_ready', 'Placed in Quest', u.id);
+      return ok(201, { requisition: reqJSON(o),
+        message: { id: m.id, template: TEMPLATES[m.template].name, status: m.status, channel: m.channel, reason: m.reason, at: m.at },
+        orderRequestState: r.state });
+    });
+  },
+  // PATCH /api/quest-orders/{orderId}/requisition
+  edit(userId, orderId, input) {
+    return guard(userId, orderId, (r, o) => {
+      if (!o.requisition) return fail(409, 'not_placed', 'This Quest order has not been placed yet, so there is no number to edit.');
+      const n = normalizeReq(input);
+      if (n.error) return fail(422, 'invalid_input', n.error);
+      o.requisition.number = n.value;
+      return ok(200, { requisition: reqJSON(o), message: null, orderRequestState: r.state });
+    });
+  },
+};
+
+/* ---------- Rendering helpers ---------- */
+const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const badge = st => `<span class="badge st-${st.replace(' ', '-')}">${h(st)}</span>`;
+const tbadge = st => `<span class="badge ts-${st}">${h(st)}</span>`;
+const mbadge = st => `<span class="badge ms-${st}">${h(st)}</span>`;
+const L = {
+  or: id => `<a href="#/order-requests/${h(id)}">${h(id)}</a>`,
+  order: (orId, o) => `<a href="#/order-requests/${h(orId)}/orders/${h(o.id)}">${h(o.id)}</a> <span class="muted">${h(orderShort(o))}</span>`,
+  pt: id => `<a href="#/patients/${h(id)}">${h(S.patients[id].name)}</a>`,
+  task: t => `<a href="#/tasks/${h(t.id)}">${h(t.id)}</a>`,
+  msg: m => `<a href="#/messages/${h(m.id)}">${h(m.id)}</a>`,
+};
+const dk = orderId => D.userId + '|' + orderId;
+let copyReg = [];
+function nof() { return '<span class="muted"><em>Not on file</em></span>'; }
+
+/* ---------- Demo bar ---------- */
+function renderDemo() {
+  const opt = (id) => `<option value="${id}" ${D.userId === id ? 'selected' : ''}>${h(USERS[id].name)} (${h(USERS[id].title)})</option>`;
+  document.getElementById('demo').innerHTML = `
+  <div class="demo-bar" role="region" aria-label="Prototype demo controls, not part of the product">
+    <span class="demo-tag">Prototype only</span>
+    <span class="demo-title">Demo controls</span>
+    <label>View as
+      <select data-demo="user">
+        <optgroup label="Ops app">${opt('u_laura')}${opt('u_kevin')}</optgroup>
+        <optgroup label="Provider app">${opt('u_clark')}</optgroup>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" data-demo="fail" ${D.failSends ? 'checked' : ''}> Make patient sends fail</label>
+    <span class="demo-spacer"></span>
+    <button data-act="demo-console">Call endpoints</button>
+    <button data-act="demo-guide">Guide</button>
+    <button data-act="demo-reset">Reset data</button>
+  </div>`;
+}
+
+/* ---------- App shell ---------- */
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) parts.push('order-requests');
+  return parts;
+}
+function renderApp() {
+  const parts = parseRoute();
+  const section = parts[0];
+  const u = me();
+  const openCount = S.tasks.filter(t => t.status === 'Open').length;
+  const navA = (href, label, key, extra) => `<a href="#/${href}" class="${section === key ? 'active' : ''}" ${section === key ? 'aria-current="page"' : ''}>${label}${extra || ''}</a>`;
+  const nav = u.role === 'ops'
+    ? `<nav class="nav nav-primary" aria-label="Main">${navA('order-requests', 'Order requests', 'order-requests')}${navA('tasks', 'Ops tasks', 'tasks', `<span class="count">${openCount}</span>`)}</nav>
+       <nav class="nav nav-secondary" aria-label="Secondary"><div class="nav-label">Records</div>${navA('patients', 'Patients', 'patients')}${navA('messages', 'Message history', 'messages')}</nav>`
+    : `<nav class="nav nav-primary" aria-label="Main">${navA('order-requests', 'Order requests', 'order-requests')}</nav>
+       <nav class="nav nav-secondary" aria-label="Secondary"><div class="nav-label">Records</div>${navA('patients', 'Patients', 'patients')}</nav>`;
+
+  let body;
+  copyReg = [];
+  try { body = renderPage(parts); } catch (e) { console.error(e); body = notFound('Something went wrong rendering this page.'); }
+
+  document.getElementById('app').innerHTML = `
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">Legion Health <small>${u.role === 'ops' ? 'Ops app' : 'Provider app'}</small></div>
+      ${nav}
+      <div class="side-user"><strong>${h(u.name)}</strong>${h(u.title)}</div>
+    </aside>
+    <main class="main" id="main">${body}</main>
+  </div>`;
+}
+function renderPage(p) {
+  const ops = isOps();
+  switch (p[0]) {
+    case 'order-requests':
+      if (!p[1]) return pageORList();
+      if (p[2] === 'orders' && p[4] === 'quest-entry') return pageQuestEntry(p[1], p[3]);
+      return pageOR(p[1], p[2] === 'orders' ? p[3] : null);
+    case 'tasks':
+      if (!ops) return notAvailable();
+      return p[1] ? pageTask(p[1]) : pageTaskList();
+    case 'patients':
+      return p[1] ? pagePatient(p[1]) : pagePatientList();
+    case 'messages':
+      if (!ops) return notAvailable();
+      return p[1] ? pageMessage(p[1]) : pageMessageList();
+  }
+  return notFound('Page not found.');
+}
+function notFound(msg) {
+  return `<div class="panel"><h2>${h(msg)}</h2><p><a href="#/order-requests">Go to order requests</a></p></div>`;
+}
+function notAvailable(msg) {
+  return `<div class="panel"><h2>Not available in the ${isOps() ? 'Ops' : 'provider'} app</h2><p class="muted">${h(msg || 'This page is part of the Ops app.')}</p><p><a href="#/order-requests">Go to order requests</a></p></div>`;
+}
+function visibleORs() {
+  const u = me();
+  return u.role === 'provider' ? S.orderRequests.filter(r => r.providerId === u.providerId) : S.orderRequests;
+}
+
+/* ---------- Order requests list ---------- */
+function pageORList() {
+  const states = ['All', 'Open', 'Finalized', 'Send failed', 'Closed'];
+  const all = visibleORs().slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = ui.orFilter === 'All' ? all : all.filter(r => r.state === ui.orFilter);
+  const rows = list.map(r => `<tr>
+      <td>${L.or(r.id)}</td>
+      <td>${L.pt(r.patientId)}</td>
+      <td>${r.orders.map(o => `<a href="#/order-requests/${r.id}/orders/${o.id}">${h(orderShort(o))}</a>`).join('<br>')}</td>
+      <td>${h(PROVIDERS[r.providerId].name)}</td>
+      <td>${badge(r.state)}</td>
+      <td>${r.signedAt ? h(fmtDT(r.signedAt)) : '<span class="muted">Not signed</span>'}</td>
+    </tr>`).join('');
+  return `
+  <div class="page-head"><div><h1>${isOps() ? 'Order requests' : 'Your order requests'}</h1>
+    <p class="sub">${isOps() ? 'Every order request on the platform.' : 'Order requests you placed.'}</p></div></div>
+  <div class="chips" role="group" aria-label="Filter by state">${states.map(s => `<button class="chip" data-act="or-filter" data-val="${s}" aria-pressed="${ui.orFilter === s}">${s} (${s === 'All' ? all.length : all.filter(r => r.state === s).length})</button>`).join('')}</div>
+  <div class="panel"><div class="tbl-wrap"><table>
+    <thead><tr><th>Order request</th><th>Patient</th><th>Orders</th><th>Ordering provider</th><th>State</th><th>Signed</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="6" class="empty">No order requests in this state.</td></tr>`}</tbody>
+  </table></div></div>`;
+}
+
+/* ---------- Order request page ---------- */
+function pageOR(id, focusOrderId) {
+  const r = getOR(id);
+  if (!r) return notFound('Order request ' + id + ' not found.');
+  const u = me();
+  if (u.role === 'provider' && r.providerId !== u.providerId) return notAvailable('This order request belongs to another provider.');
+  const p = S.patients[r.patientId];
+  const ops = u.role === 'ops';
+
+  let top = '';
+  if (ui.pageNotice && ui.pageNotice.orId === r.id && ui.pageNotice.userId === D.userId) top += `<div class="notice ${ui.pageNotice.kind}" role="status">${ui.pageNotice.html}</div>`;
+
+  if (r.state === 'Send failed' && ops) {
+    const failed = r.orders.map(o => latestSend(o.id)).filter(m => m && m.status === 'Failed');
+    top += `<div class="notice err banner" role="region" aria-label="Send failed">
+      <div><strong>Send failed.</strong> These sends to the patient failed:
+        <ul>${failed.map(m => `<li>${L.msg(m)} ${h(TEMPLATES[m.template].name)} for ${L.order(r.id, findOrder(m.orderId).o)}: ${h(m.reason)}</li>`).join('')}</ul>
+        <span class="small">Correct the patient's contact details on ${L.pt(p.id)} if needed, then re-send. Re-send retries each failed send by its own type.</span></div>
+      <button class="btn primary" data-act="resend" data-id="${r.id}">Re-send</button>
+    </div>`;
+  }
+  if (r.state === 'Open' && u.role === 'provider') {
+    top += `<div class="notice warn banner"><div><strong>Not signed.</strong> Sign to finalize this order request.</div>
+      <button class="btn primary" data-act="sign" data-id="${r.id}">Sign order request</button></div>`;
+  }
+
+  const cards = r.orders.map(o => orderCard(r, o, focusOrderId)).join('');
+
+  let msgs = '', tasks = '';
+  if (ops) {
+    const ms = S.sends.filter(m => m.orId === r.id).slice().reverse();
+    msgs = `<div class="panel"><h2>Messages to the patient</h2>${ms.length ? `<div class="tbl-wrap"><table>
+      <thead><tr><th>Message</th><th>Template</th><th>Order</th><th>Channel</th><th>Status</th><th>When</th></tr></thead>
+      <tbody>${ms.map(m => `<tr><td>${L.msg(m)}</td><td>${h(TEMPLATES[m.template].name)}</td><td>${L.order(r.id, findOrder(m.orderId).o)}</td><td>${h(m.channel)}</td><td>${mbadge(m.status)}</td><td>${h(fmtDT(m.at))}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="empty">No messages sent for this order request.</p>'}</div>`;
+    const ts = S.tasks.filter(t => t.orId === r.id);
+    tasks = `<div class="panel"><h2>Ops tasks</h2>${ts.length ? `<div class="tbl-wrap"><table>
+      <thead><tr><th>Task</th><th>Label</th><th>Order</th><th>Status</th></tr></thead>
+      <tbody>${ts.map(t => `<tr><td>${L.task(t)}</td><td>${taskLabelHtml(t)}</td><td>${L.order(r.id, findOrder(t.orderId).o)}</td><td>${tbadge(t.status)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="empty">No Ops tasks yet. Signing creates them.</p>'}</div>`;
+  }
+
+  return `
+  <div class="crumbs"><a href="#/order-requests">Order requests</a> / ${h(r.id)}</div>
+  <div class="page-head"><h1>Order request ${h(r.id)}</h1>${badge(r.state)}</div>
+  ${top}
+  <div class="panel"><dl class="meta">
+    <div><dt>Patient</dt><dd>${L.pt(p.id)}</dd></div>
+    <div><dt>Date of birth</dt><dd>${h(p.dob)}</dd></div>
+    <div><dt>Patient ID</dt><dd>${h(p.id)}</dd></div>
+    <div><dt>Ordering provider</dt><dd>${h(PROVIDERS[r.providerId].name)}</dd></div>
+    <div><dt>Created</dt><dd>${h(fmtDT(r.createdAt))}</dd></div>
+    <div><dt>Signed</dt><dd>${r.signedAt ? h(fmtDT(r.signedAt)) : '<span class="muted">Not signed</span>'}</dd></div>
+    <div><dt>Closed</dt><dd>${r.closedAt ? h(fmtDT(r.closedAt)) : '<span class="muted">Not closed</span>'}</dd></div>
+  </dl></div>
+  ${cards}
+  ${tasks}
+  ${msgs}`;
+}
+function testsList(tests) {
+  return `<ol class="tests">${tests.map(t => t.other
+    ? `<li><span class="tag">Other (free text)</span>${h(t.name)}</li>`
+    : `<li><span class="code">${h(t.code)}</span>${h(t.name)}</li>`).join('')}</ol>`;
+}
+function orderCard(r, o, focusOrderId) {
+  const ops = isOps();
+  let qeLink = '';
+  if (ops && isQuest(o) && isActive(r)) qeLink = `<a class="right" href="#/order-requests/${r.id}/orders/${o.id}/quest-entry">Quest entry view</a>`;
+  let body;
+  if (o.kind === 'lab') {
+    body = `<div class="order-body">
+      <div><h4>Tests (${o.tests.length})</h4>${testsList(o.tests)}</div>
+      <div><h4>Diagnoses</h4><p class="dx-text">${h(o.dxText)}</p><div class="small muted">ICD-10 codes</div><div class="mono dx-text">${h(o.icd)}</div></div>
+    </div>
+    ${ops ? '<div class="readonly-note" style="padding:0 18px 12px">Tests and diagnoses are read-only. Only the ordering provider can change them.</div>' : ''}`;
+  } else if (o.kind === 'qb') {
+    body = `<div class="order-body" style="grid-template-columns:1fr"><div class="muted">QB check. The platform sends it to the patient.</div></div>`;
+  } else {
+    body = `<div class="order-body" style="grid-template-columns:1fr"><div class="muted">12-lead EKG.</div></div>`;
+  }
+  return `<article class="order-card ${focusOrderId === o.id ? 'focus' : ''}" id="card-${o.id}">
+    <div class="order-head"><h3>${h(orderName(o))}</h3><span class="muted small">${h(o.id)}</span>${qeLink}</div>
+    ${body}
+    ${isQuest(o) ? questArea(r, o) : ''}
+  </article>`;
+}
+
+/* ---------- QO-2 Quest area ---------- */
+function questArea(r, o) {
+  const placed = !!o.requisition;
+  const active = isActive(r);
+  if (!(active || (r.state === 'Closed' && placed))) return '';   // Open, or Closed and never placed: same as today
+  const u = me();
+  if (u.role === 'provider') {
+    if (!placed) return '';
+    return `<section class="quest-area" aria-label="Placed in Quest"><h4>Placed in Quest</h4>${placedView(o)}</section>`;
+  }
+  const k = dk(o.id);
+  const d = ui.drafts[k];
+  const n = ui.notices[k];
+  let inner = n ? `<div class="notice ${n.kind}" role="status">${n.html}</div>` : '';
+  if (d && d.mode === 'place') inner += placeForm(r, o, d);
+  else if (!placed) inner += `<p class="muted" style="margin:0 0 10px">After building this order on Quest's website, save Quest's requisition number here. Saving sends the patient the "Quest order ready" message.</p>
+      <button class="btn primary" data-act="open-place" data-id="${o.id}">Mark as Placed in Quest</button>`;
+  else if (d && d.mode === 'edit' && active) inner += placedView(o) + editForm(o, d);
+  else inner += placedView(o) + (active ? `<button class="linkbtn" data-act="open-edit" data-id="${o.id}">Edit requisition number</button>` : '');
+  return `<section class="quest-area" aria-label="Placed in Quest"><h4>Placed in Quest</h4>${inner}</section>`;
+}
+function placedView(o) {
+  const q = o.requisition;
+  return `<dl class="placed">
+    <div><dt>Quest requisition number</dt><dd class="mono">${h(q.number)}</dd></div>
+    <div><dt>Placed by</dt><dd>${h(USERS[q.placedBy].name)}</dd></div>
+    <div><dt>Placed at</dt><dd>${h(fmtDT(q.placedAt))}</dd></div>
+  </dl>`;
+}
+function reqField(o, d, label) {
+  const err = d.error;
+  return `<div class="field">
+    <label for="req-${o.id}">${label}</label>
+    <input id="req-${o.id}" data-draft="${o.id}" value="${h(d.value)}" inputmode="numeric" autocomplete="off" spellcheck="false"
+      aria-invalid="${err ? 'true' : 'false'}" aria-describedby="req-${o.id}-hint${err ? ` req-${o.id}-err` : ''}" ${d.saving ? 'readonly' : ''}>
+    ${err ? `<div class="field-error" id="req-${o.id}-err" role="alert">${h(err)}</div>` : ''}
+    <div class="hint" id="req-${o.id}-hint">1 to 7 digits, from Quest's requisition. Leading zeros are added for you.</div>
+  </div>`;
+}
+function placeForm(r, o, d) {
+  const p = S.patients[r.patientId];
+  return `<div class="form">
+    <div class="confirm"><div class="small muted" style="margin-bottom:6px">Confirm this is the patient you ordered for in Quest</div>
+      <dl class="meta">
+        <div><dt>Name</dt><dd>${h(p.name)}</dd></div>
+        <div><dt>Date of birth</dt><dd>${h(p.dob)}</dd></div>
+        <div><dt>Patient ID</dt><dd>${h(p.id)}</dd></div>
+      </dl></div>
+    ${reqField(o, d, 'Quest requisition number')}
+    <div class="actions">
+      <button class="btn primary" data-act="save-draft" data-id="${o.id}" ${d.saving ? 'disabled' : ''}>${d.saving ? 'Saving…' : 'Save and notify patient'}</button>
+      <button class="linkbtn" data-act="cancel-draft" data-id="${o.id}" ${d.saving ? 'disabled' : ''}>Cancel</button>
+    </div>
+  </div>`;
+}
+function editForm(o, d) {
+  return `<div class="form">
+    ${reqField(o, d, 'Quest requisition number')}
+    <p class="hint">Editing replaces the number. It keeps who placed the order and when, and sends the patient nothing.</p>
+    <div class="actions">
+      <button class="btn primary" data-act="save-draft" data-id="${o.id}" ${d.saving ? 'disabled' : ''}>${d.saving ? 'Saving…' : 'Save number'}</button>
+      <button class="linkbtn" data-act="cancel-draft" data-id="${o.id}" ${d.saving ? 'disabled' : ''}>Cancel</button>
+    </div>
+  </div>`;
+}
+function submitDraft(orderId) {
+  const k = dk(orderId), d = ui.drafts[k];
+  if (!d || d.saving) return;            // ignores double-clicks while a save is in flight
+  const uid = D.userId;
+  d.saving = true; d.error = null; delete ui.notices[k];
+  render();
+  setTimeout(() => {
+    const res = d.mode === 'place' ? api.save(uid, orderId, d.value) : api.edit(uid, orderId, d.value);
+    d.saving = false;
+    const f = findOrder(orderId);
+    if (res.ok) {
+      delete ui.drafts[k];
+      if (d.mode === 'place') {
+        const m = res.body.message, sm = getSend(m.id);
+        ui.notices[k] = m.status === 'Sent'
+          ? { kind: 'ok', html: `Saved. ${L.msg(sm)} "Quest order ready" was sent to the patient by ${h(m.channel)}.` }
+          : { kind: 'warn', html: `Saved, but ${L.msg(sm)} "Quest order ready" failed: ${h(m.reason)} The order request is now Send failed. Correct the contact details on ${L.pt(f.r.patientId)}, then use Re-send at the top of this page.` };
+      } else {
+        ui.notices[k] = { kind: 'ok', html: 'Requisition number updated. No message was sent.' };
+      }
+    } else if (res.body.error.code === 'invalid_input') {
+      d.error = res.body.error.message; ui.focus = 'req-' + orderId;
+    } else {
+      delete ui.drafts[k];
+      const extra = res.body.error.code === 'already_placed' ? ' Your number was not saved, and no message was sent.' : '';
+      ui.notices[k] = { kind: 'err', html: h(res.body.error.message) + extra };
+    }
+    persist(); render();
+  }, 450);
+}
+
+/* ---------- Tasks ---------- */
+function taskLabelHtml(t) {
+  const r = getOR(t.orId);
+  return `${h(taskLabel(t))}${r.state === 'Send failed' ? ' ' + badge('Send failed') : ''}`;
+}
+function pageTaskList() {
+  const filters = ['Open', 'Done', 'Cancelled', 'All'];
+  const all = S.tasks.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = ui.taskFilter === 'All' ? all : all.filter(t => t.status === ui.taskFilter);
+  const rows = list.map(t => {
+    const r = getOR(t.orId);
+    return `<tr><td>${L.task(t)}</td><td>${taskLabelHtml(t)}</td><td>${L.or(t.orId)}</td><td>${L.pt(r.patientId)}</td><td>${h(fmtDT(t.createdAt))}</td><td>${tbadge(t.status)}</td></tr>`;
+  }).join('');
+  return `
+  <div class="page-head"><div><h1>Ops tasks</h1><p class="sub">Created when a provider signs an order. Only a person marks a task done or cancels it.</p></div></div>
+  <div class="chips" role="group" aria-label="Filter by task status">${filters.map(s => `<button class="chip" data-act="task-filter" data-val="${s}" aria-pressed="${ui.taskFilter === s}">${s} (${s === 'All' ? all.length : all.filter(t => t.status === s).length})</button>`).join('')}</div>
+  <div class="panel"><div class="tbl-wrap"><table>
+    <thead><tr><th>Task</th><th>Label</th><th>Order request</th><th>Patient</th><th>Created</th><th>Status</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="6" class="empty">No ${ui.taskFilter.toLowerCase()} tasks.</td></tr>`}</tbody>
+  </table></div></div>`;
+}
+function pageTask(id) {
+  const t = getTask(id);
+  if (!t) return notFound('Task ' + id + ' not found.');
+  const r = getOR(t.orId), f = findOrder(t.orderId), p = S.patients[r.patientId];
+  let follows = '';
+  if (t.kind === 'quest') {
+    const m = S.sends.find(x => x.orderId === t.orderId && x.template === 'quest_ready' && x.status === 'Sent');
+    follows = `<div><dt>"Quest order ready" message</dt><dd>${m ? `${L.msg(m)} sent ${h(fmtDT(m.at))}` : '<span class="muted">Not sent yet</span>'}</dd></div>`;
+  }
+  return `
+  <div class="crumbs"><a href="#/tasks">Ops tasks</a> / ${h(t.id)}</div>
+  <div class="page-head"><h1>${h(taskLabel(t))}</h1>${tbadge(t.status)}${r.state === 'Send failed' ? badge('Send failed') : ''}</div>
+  <div class="panel"><dl class="meta">
+    <div><dt>Task</dt><dd>${h(t.id)}</dd></div>
+    <div><dt>Order request</dt><dd>${L.or(r.id)} ${badge(r.state)}</dd></div>
+    <div><dt>Order</dt><dd>${L.order(r.id, f.o)}</dd></div>
+    <div><dt>Patient</dt><dd>${L.pt(p.id)}</dd></div>
+    <div><dt>Created</dt><dd>${h(fmtDT(t.createdAt))}</dd></div>
+    ${follows}
+    ${t.closedAt ? `<div><dt>${t.status === 'Done' ? 'Marked done' : 'Cancelled'}</dt><dd>${h(fmtDT(t.closedAt))} by ${h(USERS[t.closedBy].name)}</dd></div>` : ''}
+  </dl>
+  ${t.status === 'Open' ? `<div class="actions"><button class="btn" data-act="task-done" data-id="${t.id}">Mark done</button><button class="btn danger" data-act="task-cancel" data-id="${t.id}">Cancel task</button></div>` : ''}
+  </div>`;
+}
+
+/* ---------- Patients ---------- */
+function pagePatientList() {
+  const u = me();
+  let ids = Object.keys(S.patients);
+  if (u.role === 'provider') ids = ids.filter(id => visibleORs().some(r => r.patientId === id));
+  const rows = ids.map(id => { const p = S.patients[id];
+    return `<tr><td>${L.pt(id)}</td><td>${h(id)}</td><td>${h(p.dob)}</td><td>${p.phone ? h(p.phone) : nof()}</td><td>${p.email ? h(p.email) : nof()}</td></tr>`; }).join('');
+  return `<div class="page-head"><h1>Patients</h1></div>
+  <div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Patient ID</th><th>Date of birth</th><th>Phone</th><th>Email</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function pagePatient(id) {
+  const p = S.patients[id];
+  if (!p) return notFound('Patient ' + id + ' not found.');
+  const u = me(), ops = u.role === 'ops';
+  const ors = visibleORs().filter(r => r.patientId === id);
+  if (u.role === 'provider' && !ors.length) return notAvailable('This patient has no order requests from you.');
+  const editing = ops && ui.patientEdit && ui.patientEdit.id === id;
+  const contact = editing
+    ? `<div class="pform">
+        ${['phone', 'email', 'address'].map(f => `<div class="field" style="margin-bottom:10px"><label for="pf-${f}">${f[0].toUpperCase() + f.slice(1)}</label><input id="pf-${f}" data-pfield="${f}" value="${h(ui.patientEdit[f])}" style="width:360px" autocomplete="off"></div>`).join('')}
+        <p class="hint">Leave a field empty to remove it.</p>
+        <div class="actions"><button class="btn primary" data-act="patient-save" data-id="${id}">Save contact details</button><button class="linkbtn" data-act="patient-cancel">Cancel</button></div>
+      </div>`
+    : `<dl class="meta">
+        <div><dt>Phone</dt><dd>${p.phone ? h(p.phone) : nof()}</dd></div>
+        <div><dt>Email</dt><dd>${p.email ? h(p.email) : nof()}</dd></div>
+        <div><dt>Address</dt><dd>${p.address ? h(p.address) : nof()}</dd></div>
+      </dl>${ops ? `<div class="actions"><button class="btn" data-act="patient-edit" data-id="${id}">Edit contact details</button></div>` : ''}`;
+  const pn = ui.pageNotice && ui.pageNotice.patientId === id && ui.pageNotice.userId === D.userId ? `<div class="notice ${ui.pageNotice.kind}" role="status">${ui.pageNotice.html}</div>` : '';
+  const cov = p.coverage.length
+    ? `<div class="tbl-wrap"><table><thead><tr><th>Payer</th><th>Member ID</th><th>Group number</th><th>Relationship to policyholder</th></tr></thead><tbody>
+       ${p.coverage.map(c => `<tr><td>${h(c.payer)}</td><td>${h(c.memberId)}</td><td>${c.group ? h(c.group) : nof()}</td><td>${h(c.relationship)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="empty">No insurance on file.</p>';
+  const orRows = ors.map(r => `<tr><td>${L.or(r.id)}</td><td>${r.orders.map(o => `<a href="#/order-requests/${r.id}/orders/${o.id}">${h(orderShort(o))}</a>`).join('<br>')}</td><td>${badge(r.state)}</td><td>${h(fmtDT(r.createdAt))}</td></tr>`).join('');
+  const ms = ops ? S.sends.filter(m => m.patientId === id).slice().reverse() : [];
+  return `
+  <div class="crumbs"><a href="#/patients">Patients</a> / ${h(p.name)}</div>
+  <div class="page-head"><h1>${h(p.name)}</h1></div>
+  ${pn}
+  <div class="panel"><h2>Patient</h2><dl class="meta">
+    <div><dt>Patient ID</dt><dd>${h(p.id)}</dd></div><div><dt>Date of birth</dt><dd>${h(p.dob)}</dd></div></dl></div>
+  <div class="panel"><h2>Contact details</h2>${contact}</div>
+  <div class="panel"><h2>Coverage</h2>${cov}</div>
+  <div class="panel"><h2>Order requests</h2><div class="tbl-wrap"><table><thead><tr><th>Order request</th><th>Orders</th><th>State</th><th>Created</th></tr></thead><tbody>${orRows || '<tr><td colspan="4" class="empty">None.</td></tr>'}</tbody></table></div></div>
+  ${ops ? `<div class="panel"><h2>Messages</h2>${ms.length ? `<div class="tbl-wrap"><table><thead><tr><th>Message</th><th>Template</th><th>Order request</th><th>Status</th><th>When</th></tr></thead><tbody>
+    ${ms.map(m => `<tr><td>${L.msg(m)}</td><td>${h(TEMPLATES[m.template].name)}</td><td>${L.or(m.orId)}</td><td>${mbadge(m.status)}</td><td>${h(fmtDT(m.at))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No messages.</p>'}</div>` : ''}`;
+}
+
+/* ---------- Messages ---------- */
+function pageMessageList() {
+  const ms = S.sends.slice().reverse();
+  return `<div class="page-head"><div><h1>Message history</h1><p class="sub">Every send to a patient through the platform's existing send.</p></div></div>
+  <div class="panel"><div class="tbl-wrap"><table>
+    <thead><tr><th>Message</th><th>Template</th><th>Patient</th><th>Order request</th><th>Order</th><th>Channel</th><th>Status</th><th>When</th></tr></thead>
+    <tbody>${ms.map(m => `<tr><td>${L.msg(m)}</td><td>${h(TEMPLATES[m.template].name)}</td><td>${L.pt(m.patientId)}</td><td>${L.or(m.orId)}</td><td>${L.order(m.orId, findOrder(m.orderId).o)}</td><td>${h(m.channel)}</td><td>${mbadge(m.status)}</td><td>${h(fmtDT(m.at))}</td></tr>`).join('')}</tbody>
+  </table></div></div>`;
+}
+function pageMessage(id) {
+  const m = getSend(id);
+  if (!m) return notFound('Message ' + id + ' not found.');
+  const f = findOrder(m.orderId);
+  return `
+  <div class="crumbs"><a href="#/messages">Message history</a> / ${h(m.id)}</div>
+  <div class="page-head"><h1>${h(TEMPLATES[m.template].name)}</h1>${mbadge(m.status)}</div>
+  <div class="panel"><dl class="meta">
+    <div><dt>Message</dt><dd>${h(m.id)}</dd></div>
+    <div><dt>Patient</dt><dd>${L.pt(m.patientId)}</dd></div>
+    <div><dt>Order request</dt><dd>${L.or(m.orId)}</dd></div>
+    <div><dt>Order</dt><dd>${L.order(m.orId, f.o)}</dd></div>
+    <div><dt>Channel</dt><dd>${h(m.channel)}</dd></div>
+    <div><dt>${m.status === 'Sent' ? 'Sent' : 'Attempted'}</dt><dd>${h(fmtDT(m.at))}</dd></div>
+    <div><dt>Triggered by</dt><dd>${h(m.trigger)}${m.by ? ' · ' + h(USERS[m.by].name) : ''}</dd></div>
+    ${m.reason ? `<div><dt>Failure reason</dt><dd>${h(m.reason)}</dd></div>` : ''}
+  </dl></div>
+  <div class="panel"><h2>Message text</h2><p style="margin:0;max-width:640px">${h(TEMPLATES[m.template].text)}</p></div>`;
+}
+
+/* ---------- QO-5 Quest entry view ---------- */
+function copyBtn(value, label) {
+  copyReg.push(value);
+  return `<button class="copy" data-copy="${copyReg.length - 1}" aria-label="Copy ${h(label)}">Copy</button>`;
+}
+function qeRow(label, value) {
+  const empty = value == null || value === '';
+  return `<div class="qe-row"><dt>${h(label)}</dt>${empty ? '<dd class="nof">Not on file</dd><span></span>' : `<dd>${h(value)}</dd>${copyBtn(value, label)}`}</div>`;
+}
+function pageQuestEntry(orId, orderId) {
+  if (!isOps()) return notAvailable('The Quest entry view is only for Ops.');
+  const r = getOR(orId); const f = findOrder(orderId);
+  if (!r || !f || f.r !== r || !isQuest(f.o)) return notFound('Quest order not found.');
+  if (!isActive(r)) return `<div class="crumbs"><a href="#/order-requests/${r.id}">${r.id}</a> / Quest entry view</div>
+    <div class="panel"><h2>Quest entry view is not available</h2><p class="muted">It opens only while the order request is Finalized or Send failed. ${L.or(r.id)} is ${h(r.state)}.</p></div>`;
+  const o = f.o, p = S.patients[r.patientId], prov = PROVIDERS[r.providerId];
+  const hl = ui.highlight[o.id];
+  const cov = p.coverage.length
+    ? p.coverage.map((c, i) => `<div class="cov ${hl === i ? 'hl' : ''}">
+        <div class="cov-head"><strong>${h(c.payer)}</strong><span class="small muted">Coverage ${i + 1} of ${p.coverage.length}</span>
+          ${p.coverage.length > 1 ? `<button class="copy" data-act="qe-highlight" data-id="${o.id}" data-idx="${i}" aria-pressed="${hl === i}">${hl === i ? 'Highlighted' : 'Highlight'}</button>` : ''}</div>
+        <dl class="qe-rows">${qeRow('Payer', c.payer)}${qeRow('Member ID', c.memberId)}${qeRow('Group number', c.group)}${qeRow('Relationship to policyholder', c.relationship)}</dl></div>`).join('')
+      + (p.coverage.length > 1 ? '<p class="small muted" style="margin:0 16px 12px">Highlighting only marks the record on your screen. It saves nothing.</p>' : '')
+    : '<div class="empty-box">No insurance on file.</div>';
+  const tests = o.tests.map((t, i) => `<div class="qe-test"><div class="num">${i + 1}.</div><dl style="margin:0">
+      ${t.other ? `<div class="qe-row"><dt>Code</dt><dd>Other (free text)</dd><span></span></div>${qeRow('Test', t.name)}` : `${qeRow('Code', t.code)}${qeRow('Name', t.name)}`}
+    </dl></div>`).join('');
+  return `
+  <div class="crumbs"><a href="#/order-requests">Order requests</a> / <a href="#/order-requests/${r.id}/orders/${o.id}">${h(r.id)}</a> / Quest entry view</div>
+  <div class="page-head"><div><h1>Quest entry view</h1>
+    <p class="sub">Every value to type into Quest's order form, in the form's order. Read-only. Loaded ${h(fmtDT(nowIso()))}.</p>
+    <p class="sub">Order request ${L.or(r.id)} ${badge(r.state)} · Patient ${L.pt(p.id)}</p></div></div>
+  <section class="qe-section"><h2>1. Patient</h2><dl class="qe-rows">
+    ${qeRow('Patient ID', p.id)}${qeRow('Name', p.name)}${qeRow('Date of birth', p.dob)}${qeRow('Phone', p.phone)}${qeRow('Email', p.email)}${qeRow('Address', p.address)}
+  </dl></section>
+  <section class="qe-section"><h2>2. Insurance ${p.coverage.length > 1 ? `<span class="n">${p.coverage.length} records</span>` : ''}</h2>${cov}</section>
+  <section class="qe-section"><h2>3. Ordering provider</h2><dl class="qe-rows">${qeRow('Name', prov.name)}${qeRow('NPI', prov.npi)}</dl></section>
+  <section class="qe-section"><h2>4. Diagnoses</h2><dl class="qe-rows">${qeRow('Diagnoses', o.dxText)}${qeRow('ICD-10 codes', o.icd)}</dl></section>
+  <section class="qe-section"><h2>5. Tests <span class="n">${o.tests.length} total</span></h2>${tests}</section>`;
+}
+
+/* ---------- Copy ---------- */
+function copyText(text, btn) {
+  const done = okd => { btn.textContent = okd ? 'Copied' : 'Copy failed'; btn.classList.toggle('done', okd); setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1400); };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let okd = false; try { okd = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); done(okd);
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => done(true), fallback);
+  else fallback();
+}
+
+/* ---------- Demo modals: guide and endpoint console ---------- */
+function openModal(kind) { ui.modal = kind; renderModal(); }
+function closeModal() {
+  if (ui.modal === 'guide') { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) {} }
+  ui.modal = null; renderModal();
+}
+function renderModal() {
+  const root = document.getElementById('modal-root');
+  if (!ui.modal) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+  document.body.style.overflow = 'hidden';
+  const title = ui.modal === 'guide' ? 'Prototype guide' : 'Call the endpoints directly';
+  const body = ui.modal === 'guide' ? guideHtml() : consoleHtml();
+  root.innerHTML = `<div class="overlay" data-act="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head"><span class="demo-tag">Prototype only</span><h2 id="modal-title">${title}</h2><button class="x" data-act="modal-close" aria-label="Close">×</button></div>
+    <div class="modal-body">${body}</div></div></div>`;
+}
+const go = (user, href, label) => `<button class="go" data-act="guide-go" data-user="${user}" data-href="${href}">${label}</button>`;
+function guideHtml() {
+  return `
+  <p>This is a clickable prototype of <strong>Quest order placement and patient notification</strong> (tickets QO-1 to QO-5). All data is invented, nothing is sent, and your changes stay in this browser until you press <em>Reset data</em>.</p>
+  <div class="callout">
+    <p><strong>Everything with the striped yellow background is a demo control, not the product.</strong> The bar at the top lets you:</p>
+    <ul style="margin:0;padding-left:20px">
+      <li><strong>View as</strong> one of two Ops coordinators, <strong>Laura Bennett</strong> and <strong>Kevin Brooks</strong>, or the provider <strong>Dr. Susan Clark</strong>.
+        There are two coordinators so you can see who placed an order (the placed view keeps the first person's name, even after the other edits it) and what happens when both save the same order.</li>
+      <li><strong>Make patient sends fail</strong>, to see Send failed and re-send.</li>
+      <li><strong>Call endpoints</strong>, to call save and edit directly and see the server's rules, including the provider's permission error.</li>
+      <li><strong>Reset data</strong>, and reopen this <strong>Guide</strong>.</li>
+    </ul>
+  </div>
+  <p><strong>New in this release:</strong> the "Placed in Quest" area on Quest lab orders, the "Quest order ready" message, the Quest and LabCorp task labels, and the Quest entry view. Everything else imitates what the platform already has.</p>
+  <h3 style="font-size:15px;margin:14px 0 8px">Scenarios to try</h3>
+  <ol class="guide-list">
+    <li><h3>Place a Quest order (happy path)</h3>
+      Open Emily Carter's order request as Laura. Choose <em>Mark as Placed in Quest</em>, then try bad input first: empty, spaces only, <span class="mono">12 34</span>, <span class="mono">12a4</span>, <span class="mono">12345678</span>. Each error shows next to the field and keeps what you typed. Then save <span class="mono">1234</span>: it is stored as <span class="mono">0001234</span>, the message goes out, and the task now reads "Collect outside lab results" and stays open.<br>
+      ${go('u_laura', '#/order-requests/OR-1031', 'Open OR-1031 as Laura')} ${go('u_laura', '#/tasks/T-401', 'Its task, T-401')}</li>
+    <li><h3>Two coordinators save the same order</h3>
+      As Laura, open Ashley Young's order, choose <em>Mark as Placed in Quest</em>, and type a number without saving. Switch to Kevin, place the same order with another number. Switch back to Laura: her form is still open, as it would be in her browser. Save it, and she sees "Already placed by Kevin Brooks on …". One number is saved and one message is sent. Double-clicking Save also saves once.<br>
+      ${go('u_laura', '#/order-requests/OR-1039', 'Open OR-1039 as Laura')} Or use <em>Call endpoints</em> → <em>Race</em> to fire both saves at the same moment.</li>
+    <li><h3>Patient with no phone and no email</h3>
+      Place Daniel Harris's order. The number is saved, the message fails, and the order request moves to Send failed. The task shows Send failed and still reads "Create Quest order and notify patient". Add a phone number on his patient page, then use <em>Re-send</em>: the order returns to Finalized and the task label changes.<br>
+      ${go('u_laura', '#/order-requests/OR-1032', 'Open OR-1032')} ${go('u_laura', '#/patients/P-20517', 'Daniel Harris')}</li>
+    <li><h3>Quest lab order and a QB check in one order request</h3>
+      Megan Price's order request is already Send failed because its QB check failed. Placement still works. The Quest message sends, the state stays Send failed (the QB check still failed), and the task reads "Collect outside lab results" with a Send failed badge. Re-send retries only the QB check, with the QB check template, and the order returns to Finalized.<br>
+      ${go('u_kevin', '#/order-requests/OR-1033', 'Open OR-1033 as Kevin')}</li>
+    <li><h3>Re-send a failed "Quest order ready"</h3>
+      Christopher Lewis's order was placed but the message failed. Turn on <em>Make patient sends fail</em> and re-send: it stays Send failed. Turn it off and re-send: it sends "Quest order ready" (never a general requisition), returns to Finalized, and the task label changes.<br>
+      ${go('u_laura', '#/order-requests/OR-1040', 'Open OR-1040')}</li>
+    <li><h3>Edit a requisition number</h3>
+      Jessica Reed's order was placed by Kevin. As Laura, edit the number. The placed view shows the new number with Kevin as the placer and the original time. No message is sent and the state does not change (check Message history).<br>
+      ${go('u_laura', '#/order-requests/OR-1035', 'Open OR-1035 as Laura')}</li>
+    <li><h3>Orders that show no new area</h3>
+      A Closed Quest order that was placed is read-only with no edit link. A Closed Quest order never placed, an Open Quest order, a LabCorp order, and an EKG with a QB check look the same as today.<br>
+      ${go('u_laura', '#/order-requests/OR-1036', 'Closed, placed')} ${go('u_laura', '#/order-requests/OR-1037', 'Closed, never placed')} ${go('u_laura', '#/order-requests/OR-1041', 'Open Quest')} ${go('u_laura', '#/order-requests/OR-1034', 'LabCorp')} ${go('u_laura', '#/order-requests/OR-1038', 'EKG and QB check')}</li>
+    <li><h3>Task labels and the task list</h3>
+      Ops tasks is one list filtered by status, starting with Open. Quest tasks read "Create Quest order and notify patient" until the message goes out. LabCorp tasks read "Collect outside lab results" from the start. Mark one done or cancel one, then change the filter.<br>
+      ${go('u_laura', '#/tasks', 'Open Ops tasks')}</li>
+    <li><h3>Provider's view</h3>
+      As Dr. Clark, a placed Quest order shows the number, who placed it, and when, with no edit link, no button, and no Quest entry view. Sign Sarah Mitchell's Open Quest order: a new Ops task reads "Create Quest order and notify patient" and nothing is sent. Sign Ryan Collins's LabCorp order: its task reads "Collect outside lab results" and the general requisition goes out.<br>
+      ${go('u_clark', '#/order-requests/OR-1040', 'Placed order as provider')} ${go('u_clark', '#/order-requests/OR-1041', 'Sign OR-1041')} ${go('u_clark', '#/order-requests/OR-1042', 'Sign OR-1042')}</li>
+    <li><h3>Quest entry view</h3>
+      Megan Price has two coverage records; highlight one (it saves nothing). Jessica Reed has no insurance, a free-text test, a provider with no NPI on file, and a diagnosis string with an unusual separator shown exactly as stored. Ashley Young has no email or address. Change a patient's phone, then reopen the page to see it update. Copy buttons copy the stored value exactly.<br>
+      ${go('u_laura', '#/order-requests/OR-1033/orders/OR-1033-A/quest-entry', 'Megan Price')} ${go('u_laura', '#/order-requests/OR-1035/orders/OR-1035-A/quest-entry', 'Jessica Reed')} ${go('u_laura', '#/order-requests/OR-1039/orders/OR-1039-A/quest-entry', 'Ashley Young')}</li>
+    <li><h3>Server rules</h3>
+      <em>Call endpoints</em> calls save and edit directly, skipping the page. Presets cover a provider caller (permission error), a non-Quest order, Open and Closed Quest orders, a second save, and each kind of bad input.<br>
+      <button class="go" data-act="demo-console">Open Call endpoints</button></li>
+  </ol>
+  <div class="actions"><button class="btn primary" data-act="modal-close">Start exploring</button></div>`;
+}
+function consoleHtml() {
+  const c = ui.console;
+  const orderOpts = S.orderRequests.map(r => `<optgroup label="${r.id} · ${h(S.patients[r.patientId].name)} · ${r.state}">${r.orders.map(o =>
+    `<option value="${o.id}" ${c.orderId === o.id ? 'selected' : ''}>${o.id} · ${h(orderShort(o))}${o.requisition ? ' · placed ' + o.requisition.number : ''}</option>`).join('')}</optgroup>`).join('');
+  const callerOpts = Object.values(USERS).map(u => `<option value="${u.id}" ${c.caller === u.id ? 'selected' : ''}>${h(u.name)} (${u.role === 'ops' ? 'Ops' : 'Provider'})</option>`).join('');
+  const preset = (key, label) => `<button class="go" data-act="console-preset" data-val="${key}">${label}</button>`;
+  const log = c.log.map(e => `<div class="log-item"><div class="k">${h(e.time)}</div><pre class="resp">${h(e.text)}</pre></div>`).join('');
+  return `
+  <p>These calls go straight to the mock server for QO-1, skipping the page's buttons, so you can see the rules the server enforces. A successful save sends the "Quest order ready" message just as the page does.</p>
+  <div class="console-grid">
+    <label>Caller<select data-console="caller">${callerOpts}</select></label>
+    <label>Endpoint<select data-console="endpoint">
+      <option value="save" ${c.endpoint === 'save' ? 'selected' : ''}>Save: POST /api/quest-orders/{orderId}/requisition</option>
+      <option value="edit" ${c.endpoint === 'edit' ? 'selected' : ''}>Edit: PATCH /api/quest-orders/{orderId}/requisition</option></select></label>
+    <label>Order<select data-console="orderId">${orderOpts}</select></label>
+    <label>Requisition number (sent as typed)<input data-console="input" value="${h(c.input)}" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="small muted" style="margin-top:10px">Presets</div>
+  <div class="presets">
+    ${preset('prov-save', 'Provider calls save')}${preset('prov-edit', 'Provider calls edit')}
+    ${preset('labcorp', 'Save on a LabCorp order')}${preset('qb', 'Save on a QB check')}
+    ${preset('open', 'Save on an Open Quest order')}${preset('closed', 'Save on a Closed Quest order')}${preset('closed-edit', 'Edit on a Closed placed order')}
+    ${preset('second', 'Second save on a placed order')}${preset('edit-unplaced', 'Edit before placement')}
+  </div>
+  <div class="presets">
+    ${preset('in-pad', 'Input "  1234  "')}${preset('in-inner', 'Input "12 34"')}${preset('in-letters', 'Input "12a4"')}${preset('in-long', 'Input "12345678"')}${preset('in-empty', 'Input empty')}${preset('in-spaces', 'Input spaces only')}
+  </div>
+  <div class="actions" style="margin-top:4px">
+    <button class="btn primary" data-act="console-send">Send request</button>
+    <button class="btn" data-act="console-race">Race: Laura and Kevin save this order at the same moment</button>
+  </div>
+  ${log || '<p class="small muted" style="margin-top:12px">Responses appear here.</p>'}`;
+}
+function fmtCall(callerId, endpoint, orderId, input, res) {
+  const method = endpoint === 'save' ? 'POST' : 'PATCH';
+  return `${method} /api/quest-orders/${orderId}/requisition\nCaller: ${USERS[callerId].name} (${USERS[callerId].role})\nBody: ${JSON.stringify({ requisitionNumber: input })}\n\n→ HTTP ${res.status}\n${JSON.stringify(res.body, null, 2)}`;
+}
+const PRESETS = {
+  'prov-save': { caller: 'u_clark', endpoint: 'save', orderId: 'OR-1031-A', input: '1234' },
+  'prov-edit': { caller: 'u_clark', endpoint: 'edit', orderId: 'OR-1035-A', input: '1111' },
+  'labcorp': { caller: 'u_laura', endpoint: 'save', orderId: 'OR-1034-A', input: '1234' },
+  'qb': { caller: 'u_laura', endpoint: 'save', orderId: 'OR-1033-B', input: '1234' },
+  'open': { caller: 'u_laura', endpoint: 'save', orderId: 'OR-1041-A', input: '1234' },
+  'closed': { caller: 'u_laura', endpoint: 'save', orderId: 'OR-1037-A', input: '1234' },
+  'closed-edit': { caller: 'u_laura', endpoint: 'edit', orderId: 'OR-1036-A', input: '1234' },
+  'second': { caller: 'u_laura', endpoint: 'save', orderId: 'OR-1035-A', input: '5555' },
+  'edit-unplaced': { caller: 'u_laura', endpoint: 'edit', orderId: 'OR-1031-A', input: '1234' },
+  'in-pad': { input: '  1234  ' }, 'in-inner': { input: '12 34' }, 'in-letters': { input: '12a4' },
+  'in-long': { input: '12345678' }, 'in-empty': { input: '' }, 'in-spaces': { input: '   ' },
+};
+function consoleLog(text) {
+  ui.console.log.unshift({ time: 'Called ' + fmtDT(nowIso()), text });
+  ui.console.log = ui.console.log.slice(0, 8);
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const cb = e.target.closest('[data-copy]');
+  if (cb) { copyText(copyReg[+cb.dataset.copy], cb); return; }
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  const act = a.dataset.act, id = a.dataset.id;
+  if (act === 'modal-backdrop' && e.target !== a) return;
+  switch (act) {
+    case 'open-place': delete ui.notices[dk(id)]; ui.drafts[dk(id)] = { mode: 'place', value: '', error: null, saving: false }; ui.focus = 'req-' + id; break;
+    case 'open-edit': delete ui.notices[dk(id)]; ui.drafts[dk(id)] = { mode: 'edit', value: findOrder(id).o.requisition.number, error: null, saving: false }; ui.focus = 'req-' + id; break;
+    case 'cancel-draft': delete ui.drafts[dk(id)]; break;
+    case 'save-draft': submitDraft(id); return;
+    case 'resend': {
+      const res = resend(D.userId, id); const r = getOR(id);
+      if (res) ui.pageNotice = { orId: id, userId: D.userId, kind: r.state === 'Finalized' ? 'ok' : 'err',
+        html: `Re-sent: ${res.map(m => `${L.msg(m)} ${h(TEMPLATES[m.template].name)} ${m.status === 'Sent' ? 'sent' : 'failed (' + h(m.reason) + ')'}`).join('; ')}. The order request is ${h(r.state)}.` };
+      break;
+    }
+    case 'sign':
+      if (signOrderRequest(D.userId, id)) { const r = getOR(id); ui.pageNotice = { orId: id, userId: D.userId, kind: r.state === 'Finalized' ? 'ok' : 'warn', html: `Signed. The order request is ${h(r.state)}.` }; }
+      break;
+    case 'task-done': closeTask(D.userId, id, 'Done'); break;
+    case 'task-cancel': closeTask(D.userId, id, 'Cancelled'); break;
+    case 'or-filter': ui.orFilter = a.dataset.val; break;
+    case 'task-filter': ui.taskFilter = a.dataset.val; break;
+    case 'qe-highlight': { const i = +a.dataset.idx; ui.highlight[id] = ui.highlight[id] === i ? undefined : i; break; }
+    case 'patient-edit': { const p = S.patients[id]; ui.patientEdit = { id, phone: p.phone || '', email: p.email || '', address: p.address || '' }; ui.focus = 'pf-phone'; break; }
+    case 'patient-cancel': ui.patientEdit = null; break;
+    case 'patient-save': {
+      const p = S.patients[id], pe = ui.patientEdit;
+      ['phone', 'email', 'address'].forEach(f => { const v = (pe[f] || '').trim(); p[f] = v || null; });
+      ui.patientEdit = null;
+      const failedOR = S.orderRequests.filter(r => r.patientId === id && r.state === 'Send failed');
+      ui.pageNotice = { patientId: id, userId: D.userId, kind: 'ok', html: 'Contact details saved.' + (failedOR.length ? ` Re-send from ${failedOR.map(r => L.or(r.id)).join(', ')}.` : '') };
+      break;
+    }
+    case 'demo-console': ui.console.caller = D.userId; openModal('console'); return;
+    case 'demo-guide': openModal('guide'); return;
+    case 'demo-reset':
+      if (!confirm('Reset all mock data to the starting state?')) return;
+      S = seed(); D.failSends = false; ui.drafts = {}; ui.notices = {}; ui.pageNotice = null; ui.highlight = {}; ui.patientEdit = null; ui.console.log = [];
+      persist(); render(); if (ui.modal) renderModal(); return;
+    case 'modal-close': case 'modal-backdrop': closeModal(); return;
+    case 'guide-go': D.userId = a.dataset.user; closeModal(); persist(); renderDemo(); if (location.hash === a.dataset.href) render(); else location.hash = a.dataset.href; return;
+    case 'console-preset': Object.assign(ui.console, PRESETS[a.dataset.val]); renderModal(); return;
+    case 'console-send': {
+      const c = ui.console;
+      const res = api[c.endpoint](c.caller, c.orderId, c.input);
+      consoleLog(fmtCall(c.caller, c.endpoint, c.orderId, c.input, res));
+      persist(); render(); renderModal(); return;
+    }
+    case 'console-race': {
+      const c = ui.console;
+      const before = sendsFor(c.orderId).length;
+      const r1 = api.save('u_laura', c.orderId, c.input);
+      const r2 = api.save('u_kevin', c.orderId, c.input);
+      const sent = sendsFor(c.orderId).length - before;
+      consoleLog(`RACE: two saves arrive at the same moment; the server handles them one at a time.\n\n${fmtCall('u_laura', 'save', c.orderId, c.input, r1)}\n\n${fmtCall('u_kevin', 'save', c.orderId, c.input, r2)}\n\nMessages sent for ${c.orderId} by this race: ${sent}`);
+      persist(); render(); renderModal(); return;
+    }
+    default: return;
+  }
+  persist(); render();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.draft) { const d = ui.drafts[dk(t.dataset.draft)]; if (d) d.value = t.value; }
+  if (t.dataset.pfield && ui.patientEdit) ui.patientEdit[t.dataset.pfield] = t.value;
+  if (t.dataset.console === 'input') ui.console.input = t.value;
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.demo === 'user') {
+    D.userId = t.value; persist();
+    const sec = parseRoute()[0];
+    if (!isOps() && (sec === 'tasks' || sec === 'messages' || location.hash.includes('/quest-entry'))) { location.hash = '#/order-requests'; return; }
+    render();
+  }
+  if (t.dataset.demo === 'fail') { D.failSends = t.checked; persist(); }
+  if (t.dataset.console && t.dataset.console !== 'input') { ui.console[t.dataset.console] = t.value; }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.draft) { e.preventDefault(); submitDraft(e.target.dataset.draft); }
+  if (e.key === 'Escape' && ui.modal) closeModal();
+});
+window.addEventListener('hashchange', () => {
+  ui.pageNotice = null; ui.notices = {}; ui.patientEdit = null;
+  const p = parseRoute();
+  ui.scrollTo = (p[0] === 'order-requests' && p[2] === 'orders' && !p[4]) ? 'card-' + p[3] : 'top';
+  render();
+});
+
+function render() {
+  renderDemo();
+  renderApp();
+  if (ui.focus) { const el = document.getElementById(ui.focus); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} } ui.focus = null; }
+  if (ui.scrollTo) {
+    const target = ui.scrollTo; ui.scrollTo = null;
+    if (target === 'top') window.scrollTo(0, 0);
+    else { const el = document.getElementById(target); if (el) el.scrollIntoView({ block: 'center' }); }
+  }
+}
+
+/* ---------- Boot ---------- */
+load();
+{ const p = parseRoute(); if (p[0] === 'order-requests' && p[2] === 'orders' && !p[4]) ui.scrollTo = 'card-' + p[3]; }
+render();
+let seen = false;
+try { seen = localStorage.getItem(GUIDE_KEY) === '1'; } catch (e) {}
+if (!seen) openModal('guide');
+</script>
+</body>
+</html>
